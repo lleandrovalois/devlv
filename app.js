@@ -284,10 +284,32 @@
     const emptyStateEl = document.getElementById('emptyState');
     const editModeBanner = document.getElementById('editModeBanner');
     const addProjectBtn = document.getElementById('addProjectBtn');
+    const openLeadsBtn = document.getElementById('openLeadsBtn');
+    const leadsNewCountEl = document.getElementById('leadsNewCount');
+    const openAiConfigBtn = document.getElementById('openAiConfigBtn');
     const changePasswordBtn = document.getElementById('changePasswordBtn');
     const resetProjectsBtn = document.getElementById('resetProjectsBtn');
     const logoutBtn = document.getElementById('logoutBtn');
     const toastContainer = document.getElementById('toastContainer');
+
+    // Referências DOM — Modal Demandas (Privado)
+    const leadsModal = document.getElementById('leadsModal');
+    const closeLeadsBtn = document.getElementById('closeLeadsBtn');
+    const leadsListEl = document.getElementById('leadsList');
+    const leadsEmptyStateEl = document.getElementById('leadsEmptyState');
+
+    // Referências DOM — Modal IA Gemini (Privado)
+    const aiConfigModal = document.getElementById('aiConfigModal');
+    const closeAiConfigBtn = document.getElementById('closeAiConfigBtn');
+    const aiConfigStatusEl = document.getElementById('aiConfigStatus');
+    const aiConfigForm = document.getElementById('aiConfigForm');
+    const geminiApiKeyInput = document.getElementById('geminiApiKeyInput');
+    const geminiModelInput = document.getElementById('geminiModelInput');
+    const aiConfigFeedbackEl = document.getElementById('aiConfigFeedback');
+    const testAiConfigBtn = document.getElementById('testAiConfigBtn');
+    const saveAiConfigBtn = document.getElementById('saveAiConfigBtn');
+
+    let leads = [];
 
     // Referências DOM — Modal Projeto
     const projectModal = document.getElementById('projectModal');
@@ -385,6 +407,8 @@
         setEditMode(false);
         closeDialog(projectModal);
         closeDialog(passwordModal);
+        if (leadsModal) closeDialog(leadsModal);
+        if (aiConfigModal) closeDialog(aiConfigModal);
         showToast('Sessão expirada. Faça login novamente.');
         openLoginModal();
     }
@@ -403,6 +427,9 @@
         isEditMode = Boolean(enabled && isAuthenticated);
         updateEditModeUI();
         renderProjects();
+        if (isEditMode) {
+            fetchLeads(true);
+        }
     }
 
     function hasAdminTriggerInUrl() {
@@ -882,13 +909,295 @@
         }
     }
 
+    function formatLeadDate(iso) {
+        try {
+            return new Intl.DateTimeFormat('pt-BR', {
+                dateStyle: 'short',
+                timeStyle: 'short'
+            }).format(new Date(iso));
+        } catch {
+            return iso || '';
+        }
+    }
+
+    function updateLeadsBadge() {
+        if (!leadsNewCountEl) return;
+        const newCount = leads.filter(item => item.status === 'NEW').length;
+        leadsNewCountEl.textContent = String(newCount);
+    }
+
+    function renderLeads() {
+        if (!leadsListEl || !leadsEmptyStateEl) return;
+        updateLeadsBadge();
+        leadsListEl.replaceChildren();
+
+        if (leads.length === 0) {
+            leadsEmptyStateEl.classList.remove('hidden');
+            return;
+        }
+
+        leadsEmptyStateEl.classList.add('hidden');
+        const statusMeta = {
+            NEW: { label: 'Nova', cls: 'bg-[#fa6e2a]/20 text-[#fa6e2a] border-[#fa6e2a]/40' },
+            CONTACTED: { label: 'Atendida', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' },
+            ARCHIVED: { label: 'Arquivada', cls: 'bg-zinc-700/30 text-zinc-400 border-zinc-600/40' }
+        };
+
+        leads.forEach(lead => {
+            const brief = lead.brief || {};
+            const card = document.createElement('article');
+            card.className = 'rounded-xl p-4 bg-[#111215] border border-[#27282e] space-y-2.5';
+
+            const top = document.createElement('div');
+            top.className = 'flex flex-wrap items-center justify-between gap-2';
+
+            const titleWrap = document.createElement('div');
+            const nameEl = document.createElement('h2');
+            nameEl.className = 'text-sm font-bold text-white';
+            nameEl.textContent = brief.client_contact
+                ? `${brief.client_name || 'Visitante'} · ${brief.client_contact}`
+                : (brief.client_name || 'Visitante');
+            const metaEl = document.createElement('p');
+            metaEl.className = 'text-[11px] font-mono text-[#9ca3af]';
+            metaEl.textContent = `${brief.service_type || 'Outro'} · ${formatLeadDate(lead.createdAt)} · ${lead.mode === 'gemini' ? 'Gemini' : 'Guiado'}`;
+            titleWrap.append(nameEl, metaEl);
+
+            const st = statusMeta[lead.status] || statusMeta.NEW;
+            const badge = document.createElement('span');
+            badge.className = `px-2 py-0.5 rounded-md border font-mono text-[10px] ${st.cls}`;
+            badge.textContent = st.label;
+
+            top.append(titleWrap, badge);
+            card.appendChild(top);
+
+            if (brief.summary) {
+                const summaryEl = document.createElement('p');
+                summaryEl.className = 'text-xs text-zinc-200 leading-relaxed';
+                summaryEl.textContent = brief.summary;
+                card.appendChild(summaryEl);
+            }
+
+            if (Array.isArray(brief.pain_points) && brief.pain_points.length > 0) {
+                const painsEl = document.createElement('p');
+                painsEl.className = 'text-[11px] text-[#9ca3af]';
+                painsEl.textContent = `Pontos atuais: ${brief.pain_points.join(' · ')}`;
+                card.appendChild(painsEl);
+            }
+
+            if (brief.expected_outcome || brief.urgency) {
+                const extraEl = document.createElement('p');
+                extraEl.className = 'text-[11px] font-mono text-[#9ca3af]';
+                const parts = [];
+                if (brief.expected_outcome) parts.push(`Objetivo: ${brief.expected_outcome}`);
+                if (brief.urgency) parts.push(`Prazo: ${brief.urgency}`);
+                extraEl.textContent = parts.join(' | ');
+                card.appendChild(extraEl);
+            }
+
+            const actions = document.createElement('div');
+            actions.className = 'flex flex-wrap items-center gap-2 pt-2 border-t border-[#27282e]/70';
+
+            const waText = brief.whatsapp_message || brief.summary || '';
+            const copyBtn = document.createElement('button');
+            copyBtn.type = 'button';
+            copyBtn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-mono bg-[#191a1e] hover:bg-[#22242a] text-zinc-200 border border-[#27282e] cursor-pointer';
+            copyBtn.textContent = 'Copiar resumo';
+            copyBtn.addEventListener('click', async () => {
+                try {
+                    await navigator.clipboard.writeText(waText);
+                    showToast('Resumo copiado!');
+                } catch {
+                    showToast('Não foi possível copiar.');
+                }
+            });
+
+            const nextStatus = lead.status === 'NEW' ? 'CONTACTED' : (lead.status === 'CONTACTED' ? 'ARCHIVED' : 'NEW');
+            const nextLabel = lead.status === 'NEW' ? 'Marcar atendida' : (lead.status === 'CONTACTED' ? 'Arquivar' : 'Reabrir');
+            const toggleBtn = document.createElement('button');
+            toggleBtn.type = 'button';
+            toggleBtn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-mono bg-[#191a1e] hover:bg-[#fa6e2a] text-[#fa6e2a] hover:text-[#141518] border border-[#27282e] cursor-pointer';
+            toggleBtn.textContent = nextLabel;
+            toggleBtn.addEventListener('click', () => updateLeadStatus(lead.id, nextStatus));
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'ml-auto px-2.5 py-1 rounded-lg text-[11px] font-mono bg-[#191a1e] hover:bg-rose-500 text-[#9ca3af] hover:text-white border border-[#27282e] cursor-pointer';
+            delBtn.textContent = 'Excluir';
+            delBtn.addEventListener('click', () => deleteLead(lead.id));
+
+            actions.append(copyBtn, toggleBtn, delBtn);
+            card.appendChild(actions);
+            leadsListEl.appendChild(card);
+        });
+    }
+
+    async function fetchLeads(silent = true) {
+        if (!isAuthenticated || window.location.protocol === 'file:') return;
+        try {
+            const res = await apiRequest('/api/leads');
+            if (res.status === 401) {
+                if (!silent) handleUnauthorized();
+                return;
+            }
+            if (res.ok && Array.isArray(res.data.leads)) {
+                leads = res.data.leads;
+                renderLeads();
+            }
+        } catch {
+            if (!silent) showToast('Erro ao carregar demandas.');
+        }
+    }
+
+    async function updateLeadStatus(id, status) {
+        try {
+            const res = await apiRequest(`/api/leads/${encodeURIComponent(id)}`, {
+                method: 'PUT',
+                body: { status }
+            });
+            if (res.status === 401) {
+                handleUnauthorized();
+                return;
+            }
+            if (res.ok && Array.isArray(res.data.leads)) {
+                leads = res.data.leads;
+                renderLeads();
+                showToast('Status da demanda atualizado.');
+            }
+        } catch {
+            showToast('Erro ao atualizar demanda.');
+        }
+    }
+
+    async function deleteLead(id) {
+        try {
+            const res = await apiRequest(`/api/leads/${encodeURIComponent(id)}`, { method: 'DELETE' });
+            if (res.status === 401) {
+                handleUnauthorized();
+                return;
+            }
+            if (res.ok && Array.isArray(res.data.leads)) {
+                leads = res.data.leads;
+                renderLeads();
+                showToast('Demanda removida.');
+            }
+        } catch {
+            showToast('Erro ao remover demanda.');
+        }
+    }
+
+    async function openLeadsModal() {
+        if (!isAuthenticated || !leadsModal) {
+            openLoginModal();
+            return;
+        }
+        await fetchLeads(false);
+        openDialog(leadsModal);
+    }
+
+    async function openAiConfigModal() {
+        if (!isAuthenticated || !aiConfigModal) {
+            openLoginModal();
+            return;
+        }
+        aiConfigForm.reset();
+        aiConfigFeedbackEl.classList.add('hidden');
+        aiConfigStatusEl.textContent = 'Carregando...';
+        openDialog(aiConfigModal);
+
+        try {
+            const res = await apiRequest('/api/admin/ai-config');
+            if (res.status === 401) {
+                handleUnauthorized();
+                return;
+            }
+            if (res.ok) {
+                if (res.data.model) {
+                    geminiModelInput.value = res.data.model;
+                }
+                aiConfigStatusEl.textContent = res.data.configured
+                    ? `Status: Ativo (${res.data.model}) · chave ${res.data.maskedKey}`
+                    : 'Status: Chave não configurada (usando triagem guiada)';
+            }
+        } catch {
+            aiConfigStatusEl.textContent = 'Não foi possível consultar o status.';
+        }
+    }
+
+    async function handleAiConfigSave(event) {
+        event.preventDefault();
+        aiConfigFeedbackEl.classList.add('hidden');
+        saveAiConfigBtn.disabled = true;
+
+        try {
+            const res = await apiRequest('/api/admin/ai-config', {
+                method: 'POST',
+                body: {
+                    apiKey: geminiApiKeyInput.value.trim(),
+                    model: geminiModelInput.value
+                }
+            });
+            if (res.status === 401) {
+                handleUnauthorized();
+                return;
+            }
+            if (res.ok) {
+                geminiApiKeyInput.value = '';
+                aiConfigStatusEl.textContent = res.data.configured
+                    ? `Status: Ativo (${res.data.model}) · chave ${res.data.maskedKey}`
+                    : 'Status: Chave removida (usando triagem guiada)';
+                showToast(res.data.configured ? 'Gemini API ativada!' : 'Chave removida.');
+            } else {
+                aiConfigFeedbackEl.textContent = res.data.error || 'Erro ao salvar configuração.';
+                aiConfigFeedbackEl.className = 'text-xs font-mono text-rose-400';
+                aiConfigFeedbackEl.classList.remove('hidden');
+            }
+        } catch {
+            aiConfigFeedbackEl.textContent = 'Erro de conexão com o servidor.';
+            aiConfigFeedbackEl.className = 'text-xs font-mono text-rose-400';
+            aiConfigFeedbackEl.classList.remove('hidden');
+        } finally {
+            saveAiConfigBtn.disabled = false;
+        }
+    }
+
+    async function handleAiConfigTest() {
+        aiConfigFeedbackEl.classList.add('hidden');
+        testAiConfigBtn.disabled = true;
+        try {
+            const res = await apiRequest('/api/admin/ai-config/test', {
+                method: 'POST',
+                body: {
+                    apiKey: geminiApiKeyInput.value.trim(),
+                    model: geminiModelInput.value
+                }
+            });
+            if (res.status === 401) {
+                handleUnauthorized();
+                return;
+            }
+            aiConfigFeedbackEl.textContent = res.data.message || res.data.error || 'Teste concluído.';
+            aiConfigFeedbackEl.className = res.ok
+                ? 'text-xs font-mono text-emerald-400'
+                : 'text-xs font-mono text-rose-400';
+            aiConfigFeedbackEl.classList.remove('hidden');
+        } catch {
+            aiConfigFeedbackEl.textContent = 'Erro de conexão ao testar.';
+            aiConfigFeedbackEl.className = 'text-xs font-mono text-rose-400';
+            aiConfigFeedbackEl.classList.remove('hidden');
+        } finally {
+            testAiConfigBtn.disabled = false;
+        }
+    }
+
+    const allDialogs = [projectModal, loginModal, passwordModal, leadsModal, aiConfigModal].filter(Boolean);
+
     // Fallback de light-dismiss para navegadores sem suporte a <dialog closedby="any"> (ex: Safari)
     if (!('closedBy' in HTMLDialogElement.prototype)) {
         const isOutside = (e, dialog) => {
             const r = dialog.getBoundingClientRect();
             return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
         };
-        [projectModal, loginModal, passwordModal].forEach(dialog => {
+        allDialogs.forEach(dialog => {
             let pressedOutside = false;
             dialog.addEventListener('pointerdown', (e) => {
                 pressedOutside = isOutside(e, dialog);
@@ -901,7 +1210,7 @@
         });
     }
 
-    [projectModal, loginModal, passwordModal].forEach(dialog => {
+    allDialogs.forEach(dialog => {
         dialog.addEventListener('close', () => {
             dialog.returnValue = '';
         });
@@ -931,6 +1240,15 @@
     });
 
     addProjectBtn.addEventListener('click', () => openProjectModal());
+    if (openLeadsBtn) openLeadsBtn.addEventListener('click', openLeadsModal);
+    if (closeLeadsBtn && leadsModal) closeLeadsBtn.addEventListener('click', () => closeDialog(leadsModal));
+    if (openAiConfigBtn) openAiConfigBtn.addEventListener('click', openAiConfigModal);
+    if (closeAiConfigBtn && aiConfigModal) closeAiConfigBtn.addEventListener('click', () => closeDialog(aiConfigModal));
+    if (aiConfigForm) aiConfigForm.addEventListener('submit', handleAiConfigSave);
+    if (testAiConfigBtn) testAiConfigBtn.addEventListener('click', handleAiConfigTest);
+    window.addEventListener('devlv:lead-saved', () => {
+        if (isAuthenticated) fetchLeads(true);
+    });
     changePasswordBtn.addEventListener('click', openPasswordModal);
     resetProjectsBtn.addEventListener('click', resetDefaultProjects);
     logoutBtn.addEventListener('click', handleLogout);

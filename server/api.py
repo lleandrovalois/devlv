@@ -23,20 +23,36 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+from assistant import (
+    ALLOWED_SERVICES,
+    DEFAULT_GEMINI_MODEL,
+    build_whatsapp_message,
+    call_gemini_triage,
+    guided_fallback_triage,
+    test_gemini_connection,
+)
+
 HOST = os.environ.get("DEVLV_HOST", "127.0.0.1")
 PORT = int(os.environ.get("DEVLV_PORT", "3040"))
 DATA_DIR = Path(os.environ.get("DEVLV_DATA_DIR", "/var/lib/devlv"))
 PROJECTS_FILE = DATA_DIR / "projects.json"
 AUTH_FILE = DATA_DIR / "auth.json"
+LEADS_FILE = DATA_DIR / "leads.json"
+AI_CONFIG_FILE = DATA_DIR / "ai_config.json"
 
 COOKIE_NAME = "devlv_session"
 SESSION_TTL_SECONDS = 7 * 24 * 3600  # 7 dias
-MAX_BODY_BYTES = 16 * 1024
+MAX_BODY_BYTES = 24 * 1024
 RATE_LIMIT_WINDOW = 15 * 60          # 15 minutos
 RATE_LIMIT_MAX_FAILURES = 8
+CHAT_RATE_WINDOW = 15 * 60
+CHAT_RATE_MAX_REQUESTS = 35
+LEAD_RATE_WINDOW = 60 * 60
+LEAD_RATE_MAX_REQUESTS = 12
 
 ALLOWED_CATEGORIES = {"Web App", "SaaS", "E-commerce", "Ferramentas"}
 ALLOWED_STATUSES = {"ONLINE", "BETA", "DEV"}
+ALLOWED_LEAD_STATUSES = {"NEW", "CONTACTED", "ARCHIVED"}
 
 DEFAULT_PROJECTS: list[dict[str, str]] = [
     {
@@ -60,6 +76,8 @@ DEFAULT_PROJECTS: list[dict[str, str]] = [
 _store_lock = threading.Lock()
 _rate_lock = threading.Lock()
 _failed_logins: dict[str, list[float]] = {}
+_chat_hits: dict[str, list[float]] = {}
+_lead_hits: dict[str, list[float]] = {}
 
 
 def _now_iso() -> str:
@@ -259,6 +277,105 @@ def _clear_login_failures(client_ip: str) -> None:
         _failed_logins.pop(client_ip, None)
 
 
+def _hit_rate_bucket(bucket: dict[str, list[float]], key: str, window: int, limit: int) -> tuple[bool, int]:
+    now = time.time()
+    with _rate_lock:
+        hits = [ts for ts in bucket.get(key, []) if now - ts < window]
+        if len(hits) >= limit:
+            retry_after = int(window - (now - hits[0])) + 1
+            bucket[key] = hits
+            return False, max(retry_after, 1)
+        hits.append(now)
+        bucket[key] = hits
+        return True, 0
+
+
+def load_ai_config() -> dict[str, Any]:
+    env_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    env_model = os.environ.get("DEVLV_GEMINI_MODEL", DEFAULT_GEMINI_MODEL).strip() or DEFAULT_GEMINI_MODEL
+    file_cfg: dict[str, Any] = {}
+    if AI_CONFIG_FILE.exists():
+        try:
+            with AI_CONFIG_FILE.open("r", encoding="utf-8") as fh:
+                loaded = json.load(fh)
+            if isinstance(loaded, dict):
+                file_cfg = loaded
+        except Exception:
+            file_cfg = {}
+    api_key = str(file_cfg.get("apiKey", "")).strip() or env_key
+    model = str(file_cfg.get("model", "")).strip() or env_model
+    source = "admin" if str(file_cfg.get("apiKey", "")).strip() else ("env" if env_key else "none")
+    return {"apiKey": api_key, "model": model, "source": source}
+
+
+def mask_api_key(key: str) -> str:
+    if not key:
+        return ""
+    if len(key) <= 10:
+        return "****"
+    return f"{key[:6]}...{key[-4:]}"
+
+
+def ensure_leads_file_unlocked() -> dict[str, Any]:
+    if not LEADS_FILE.exists():
+        initial = {"leads": [], "updatedAt": _now_iso()}
+        _atomic_write_json(LEADS_FILE, initial, mode=0o600)
+        return initial
+    with LEADS_FILE.open("r", encoding="utf-8") as fh:
+        data = json.load(fh)
+    if isinstance(data, dict) and isinstance(data.get("leads"), list):
+        return data
+    return {"leads": [], "updatedAt": _now_iso()}
+
+
+def ensure_leads_file() -> dict[str, Any]:
+    with _store_lock:
+        return ensure_leads_file_unlocked()
+
+
+def validate_lead_payload(payload: Any) -> tuple[dict[str, Any] | None, str | None]:
+    if not isinstance(payload, dict):
+        return None, "Dados da demanda inválidos."
+
+    brief = payload.get("brief") if isinstance(payload.get("brief"), dict) else payload
+    client_name = str(brief.get("client_name", "")).strip()[:120]
+    client_contact = str(brief.get("client_contact", "")).strip()[:160]
+    service_type = str(brief.get("service_type", "")).strip()
+    if service_type not in ALLOWED_SERVICES:
+        service_type = "Outro"
+    summary = str(brief.get("summary", "")).strip()[:600]
+    expected_outcome = str(brief.get("expected_outcome", "")).strip()[:400]
+    urgency = str(brief.get("urgency", "")).strip()[:120]
+    pain_points = [
+        str(item).strip()[:180]
+        for item in (brief.get("pain_points") or [])
+        if str(item).strip()
+    ][:5]
+    session_id = str(payload.get("sessionId", "")).strip()[:80]
+    mode = "gemini" if str(payload.get("mode", "")).strip() == "gemini" else "guided"
+
+    if not summary:
+        return None, "Resumo da demanda obrigatório."
+
+    normalized = {
+        "client_name": client_name or "Visitante",
+        "client_contact": client_contact,
+        "service_type": service_type,
+        "summary": summary,
+        "pain_points": pain_points,
+        "expected_outcome": expected_outcome,
+        "urgency": urgency or "A combinar",
+    }
+    wa_msg = str(brief.get("whatsapp_message", "")).strip()
+    normalized["whatsapp_message"] = wa_msg[:1200] if wa_msg else build_whatsapp_message(normalized)
+
+    return {
+        "sessionId": session_id,
+        "mode": mode,
+        "brief": normalized,
+    }, None
+
+
 class PortfolioAPIHandler(BaseHTTPRequestHandler):
     server_version = "DevLvAPI/1.0"
 
@@ -380,6 +497,33 @@ class PortfolioAPIHandler(BaseHTTPRequestHandler):
 
         if path == "/api/auth/status":
             self._send_json(200, {"authenticated": self._is_authenticated()})
+            return
+
+        if path == "/api/assistant/status":
+            cfg = load_ai_config()
+            self._send_json(200, {"aiEnabled": bool(cfg["apiKey"]), "model": cfg["model"] if cfg["apiKey"] else None})
+            return
+
+        if path == "/api/leads":
+            if not self._require_auth_and_origin():
+                return
+            data = ensure_leads_file()
+            self._send_json(200, data)
+            return
+
+        if path == "/api/admin/ai-config":
+            if not self._require_auth_and_origin():
+                return
+            cfg = load_ai_config()
+            self._send_json(
+                200,
+                {
+                    "configured": bool(cfg["apiKey"]),
+                    "maskedKey": mask_api_key(cfg["apiKey"]),
+                    "model": cfg["model"],
+                    "source": cfg["source"],
+                },
+            )
             return
 
         self._send_json(404, {"error": "Rota não encontrada."})
@@ -511,6 +655,181 @@ class PortfolioAPIHandler(BaseHTTPRequestHandler):
             self._send_json(200, restored)
             return
 
+        if path == "/api/assistant/chat":
+            if not self._check_origin():
+                self._send_json(403, {"error": "Origem não autorizada."})
+                return
+
+            allowed, retry_after = _hit_rate_bucket(
+                _chat_hits, self._client_ip(), CHAT_RATE_WINDOW, CHAT_RATE_MAX_REQUESTS
+            )
+            if not allowed:
+                self._send_json(
+                    429,
+                    {"error": f"Limite temporário de mensagens atingido. Aguarde {retry_after}s ou fale direto no WhatsApp."},
+                    extra_headers=[("Retry-After", str(retry_after))],
+                )
+                return
+
+            payload, err = self._read_json_body()
+            if err or payload is None:
+                self._send_json(400, {"error": err or "Requisição inválida."})
+                return
+
+            message = str(payload.get("message", "")).strip()
+            if not message or len(message) > 800:
+                self._send_json(400, {"error": "Envie uma mensagem com até 800 caracteres."})
+                return
+
+            prev_id = payload.get("previousInteractionId")
+            prev_id = str(prev_id).strip()[:160] if isinstance(prev_id, str) and prev_id.strip() else None
+
+            raw_history = payload.get("history")
+            history: list[dict[str, str]] = []
+            if isinstance(raw_history, list):
+                for item in raw_history[-14:]:
+                    if isinstance(item, dict) and item.get("role") in ("user", "assistant"):
+                        txt = str(item.get("text", "")).strip()[:800]
+                        if txt:
+                            history.append({"role": item["role"], "text": txt})
+
+            cfg = load_ai_config()
+            if cfg["apiKey"]:
+                try:
+                    result = call_gemini_triage(
+                        api_key=cfg["apiKey"],
+                        message=message,
+                        previous_interaction_id=prev_id,
+                        history=history,
+                        model=cfg["model"],
+                    )
+                    self._send_json(200, result)
+                    return
+                except Exception as exc:
+                    sys.stderr.write(f"[{_now_iso()}] Gemini fallback triggered: {exc}\n")
+                    sys.stderr.flush()
+
+            fallback = guided_fallback_triage(message=message, history=history)
+            self._send_json(200, fallback)
+            return
+
+        if path == "/api/leads":
+            if not self._check_origin():
+                self._send_json(403, {"error": "Origem não autorizada."})
+                return
+
+            allowed, retry_after = _hit_rate_bucket(
+                _lead_hits, self._client_ip(), LEAD_RATE_WINDOW, LEAD_RATE_MAX_REQUESTS
+            )
+            if not allowed:
+                self._send_json(
+                    429,
+                    {"error": f"Limite de registros atingido. Tente novamente em {retry_after}s."},
+                    extra_headers=[("Retry-After", str(retry_after))],
+                )
+                return
+
+            payload, err = self._read_json_body()
+            if err or payload is None:
+                self._send_json(400, {"error": err or "Requisição inválida."})
+                return
+
+            validated, val_err = validate_lead_payload(payload)
+            if val_err or validated is None:
+                self._send_json(400, {"error": val_err or "Demanda inválida."})
+                return
+
+            now_iso = _now_iso()
+            with _store_lock:
+                store = ensure_leads_file_unlocked()
+                existing_idx = -1
+                if validated["sessionId"]:
+                    for idx, item in enumerate(store["leads"]):
+                        if item.get("sessionId") == validated["sessionId"]:
+                            existing_idx = idx
+                            break
+
+                if existing_idx != -1:
+                    lead = {
+                        **store["leads"][existing_idx],
+                        "mode": validated["mode"],
+                        "brief": validated["brief"],
+                        "updatedAt": now_iso,
+                    }
+                    store["leads"][existing_idx] = lead
+                else:
+                    lead = {
+                        "id": f"lead-{int(time.time() * 1000)}-{secrets.token_hex(3)}",
+                        "sessionId": validated["sessionId"],
+                        "status": "NEW",
+                        "mode": validated["mode"],
+                        "brief": validated["brief"],
+                        "createdAt": now_iso,
+                        "updatedAt": now_iso,
+                    }
+                    store["leads"].insert(0, lead)
+                    store["leads"] = store["leads"][:200]
+
+                store["updatedAt"] = now_iso
+                _atomic_write_json(LEADS_FILE, store, mode=0o600)
+
+            self._send_json(201, {"lead": {"id": lead["id"], "createdAt": lead["createdAt"]}})
+            return
+
+        if path == "/api/admin/ai-config":
+            if not self._require_auth_and_origin():
+                return
+
+            payload, err = self._read_json_body()
+            if err or payload is None:
+                self._send_json(400, {"error": err or "Requisição inválida."})
+                return
+
+            api_key = str(payload.get("apiKey", "")).strip()
+            model = str(payload.get("model", DEFAULT_GEMINI_MODEL)).strip() or DEFAULT_GEMINI_MODEL
+            if len(api_key) > 256 or len(model) > 80:
+                self._send_json(400, {"error": "Parâmetros inválidos."})
+                return
+
+            with _store_lock:
+                _atomic_write_json(
+                    AI_CONFIG_FILE,
+                    {"apiKey": api_key, "model": model, "updatedAt": _now_iso()},
+                    mode=0o600,
+                )
+
+            cfg = load_ai_config()
+            self._send_json(
+                200,
+                {
+                    "configured": bool(cfg["apiKey"]),
+                    "maskedKey": mask_api_key(cfg["apiKey"]),
+                    "model": cfg["model"],
+                    "source": cfg["source"],
+                },
+            )
+            return
+
+        if path == "/api/admin/ai-config/test":
+            if not self._require_auth_and_origin():
+                return
+
+            payload, err = self._read_json_body()
+            if err or payload is None:
+                self._send_json(400, {"error": err or "Requisição inválida."})
+                return
+
+            cfg = load_ai_config()
+            test_key = str(payload.get("apiKey", "")).strip() or cfg["apiKey"]
+            test_model = str(payload.get("model", "")).strip() or cfg["model"]
+            if not test_key:
+                self._send_json(400, {"error": "Informe uma GEMINI_API_KEY antes de testar."})
+                return
+
+            ok, detail = test_gemini_connection(test_key, test_model)
+            self._send_json(200 if ok else 502, {"ok": ok, "message": detail})
+            return
+
         self._send_json(404, {"error": "Rota não encontrada."})
 
     def do_PUT(self) -> None:
@@ -552,6 +871,43 @@ class PortfolioAPIHandler(BaseHTTPRequestHandler):
             self._send_json(200, {"project": updated_project, **current})
             return
 
+        if path.startswith("/api/leads/"):
+            if not self._require_auth_and_origin():
+                return
+
+            lead_id = path.removeprefix("/api/leads/").strip()
+            if not lead_id or "/" in lead_id:
+                self._send_json(400, {"error": "ID de demanda inválido."})
+                return
+
+            payload, err = self._read_json_body()
+            if err or payload is None:
+                self._send_json(400, {"error": err or "Requisição inválida."})
+                return
+
+            status = str(payload.get("status", "")).strip().upper()
+            if status not in ALLOWED_LEAD_STATUSES:
+                self._send_json(400, {"error": "Status de demanda inválido."})
+                return
+
+            with _store_lock:
+                store = ensure_leads_file_unlocked()
+                found = False
+                for item in store["leads"]:
+                    if item.get("id") == lead_id:
+                        item["status"] = status
+                        item["updatedAt"] = _now_iso()
+                        found = True
+                        break
+                if not found:
+                    self._send_json(404, {"error": "Demanda não encontrada."})
+                    return
+                store["updatedAt"] = _now_iso()
+                _atomic_write_json(LEADS_FILE, store, mode=0o600)
+
+            self._send_json(200, store)
+            return
+
         self._send_json(404, {"error": "Rota não encontrada."})
 
     def do_DELETE(self) -> None:
@@ -577,6 +933,28 @@ class PortfolioAPIHandler(BaseHTTPRequestHandler):
                 _atomic_write_json(PROJECTS_FILE, current, mode=0o644)
 
             self._send_json(200, current)
+            return
+
+        if path.startswith("/api/leads/"):
+            if not self._require_auth_and_origin():
+                return
+
+            lead_id = path.removeprefix("/api/leads/").strip()
+            if not lead_id or "/" in lead_id:
+                self._send_json(400, {"error": "ID de demanda inválido."})
+                return
+
+            with _store_lock:
+                store = ensure_leads_file_unlocked()
+                before = len(store["leads"])
+                store["leads"] = [item for item in store["leads"] if item.get("id") != lead_id]
+                if len(store["leads"]) == before:
+                    self._send_json(404, {"error": "Demanda não encontrada."})
+                    return
+                store["updatedAt"] = _now_iso()
+                _atomic_write_json(LEADS_FILE, store, mode=0o600)
+
+            self._send_json(200, store)
             return
 
         self._send_json(404, {"error": "Rota não encontrada."})

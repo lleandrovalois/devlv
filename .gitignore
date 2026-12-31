@@ -4,5 +4,7 @@ __pycache__/
 .env.*
 auth.json
 projects.json
+leads.json
+ai_config.json
 .DS_Store
 Thumbs.db

@@ -283,6 +283,10 @@
                     <strong class="text-white">Modo Edição autenticado:</strong> todas as alterações são salvas no servidor e replicadas para todos os visitantes.
                 </p>
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <button type="button" id="openLeadsBtn" class="px-3 py-1.5 rounded-lg text-xs font-mono bg-[#111215] hover:bg-[#191a1e] text-white border border-[#fa6e2a]/40 hover:border-[#fa6e2a] transition-colors cursor-pointer">
+                        Demandas <span id="leadsNewCount" class="ml-1 px-1.5 py-0.5 rounded bg-[#fa6e2a] text-[#141518] font-bold text-[10px]">0</span>
+                    </button>
+                    <button type="button" id="openAiConfigBtn" class="px-3 py-1.5 rounded-lg text-xs font-mono bg-[#111215] hover:bg-[#191a1e] text-[#9ca3af] hover:text-white border border-[#27282e] transition-colors cursor-pointer">IA Gemini</button>
                     <button type="button" id="changePasswordBtn" class="px-3 py-1.5 rounded-lg text-xs font-mono bg-[#111215] hover:bg-[#191a1e] text-[#9ca3af] hover:text-white border border-[#27282e] transition-colors cursor-pointer">Alterar Senha</button>
                     <button type="button" id="resetProjectsBtn" class="px-3 py-1.5 rounded-lg text-xs font-mono bg-[#111215] hover:bg-[#191a1e] text-[#9ca3af] hover:text-white border border-[#27282e] transition-colors cursor-pointer">Restaurar</button>
                     <button type="button" id="logoutBtn" class="px-3 py-1.5 rounded-lg text-xs font-mono font-bold bg-[#fa6e2a] hover:bg-[#ea580c] text-[#141518] transition-colors cursor-pointer">Sair</button>
@@ -592,9 +596,211 @@
         </div>
     </dialog>
 
+    <!-- Modal Nativo: Painel Privado de Demandas Consolidadas -->
+    <dialog id="leadsModal" closedby="any" aria-labelledby="leadsModalTitle" class="project-dialog project-dialog--lg">
+        <div class="minimal-card rounded-2xl w-full p-6 shadow-2xl max-h-[85dvh] flex flex-col">
+            <button
+                type="button"
+                id="closeLeadsBtn"
+                class="absolute top-4 right-4 text-[#9ca3af] hover:text-white p-1.5 rounded-lg hover:bg-[#111215] transition-colors cursor-pointer"
+                aria-label="Fechar painel de demandas"
+            >
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+
+            <div class="pr-8 mb-4">
+                <p class="font-mono text-[11px] uppercase tracking-[0.18em] text-[#fa6e2a] mb-1">Área Administrativa</p>
+                <h1 id="leadsModalTitle" class="text-lg font-bold text-white">Demandas Consolidadas</h1>
+                <p class="text-xs text-[#9ca3af] mt-1">Briefings gerados pelo assistente do site e salvos no servidor.</p>
+            </div>
+
+            <div id="leadsList" class="overflow-y-auto space-y-3 pr-1 flex-1">
+                <!-- Renderizado via JS -->
+            </div>
+
+            <div id="leadsEmptyState" class="hidden py-10 text-center">
+                <p class="text-sm font-medium text-white">Nenhuma demanda registrada ainda</p>
+                <p class="text-xs text-[#9ca3af] mt-1">Quando um visitante concluir a triagem no assistente, o resumo aparecerá aqui.</p>
+            </div>
+        </div>
+    </dialog>
+
+    <!-- Modal Nativo: Configuração da Gemini API (Privado) -->
+    <dialog id="aiConfigModal" closedby="any" aria-labelledby="aiConfigModalTitle" class="project-dialog project-dialog--sm">
+        <div class="minimal-card rounded-2xl w-full p-6 shadow-2xl">
+            <button
+                type="button"
+                id="closeAiConfigBtn"
+                class="absolute top-4 right-4 text-[#9ca3af] hover:text-white p-1.5 rounded-lg hover:bg-[#111215] transition-colors cursor-pointer"
+                aria-label="Fechar configuração da Gemini API"
+            >
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+
+            <p class="font-mono text-[11px] uppercase tracking-[0.18em] text-[#fa6e2a] mb-1">Assistente IA</p>
+            <h1 id="aiConfigModalTitle" class="text-lg font-bold text-white mb-1.5">Configurar Gemini API</h1>
+            <p id="aiConfigStatus" class="text-xs font-mono text-[#9ca3af] mb-4">Verificando status...</p>
+
+            <form id="aiConfigForm" class="space-y-4">
+                <div>
+                    <label for="geminiApiKeyInput" class="block text-xs text-[#9ca3af] mb-1.5">GEMINI_API_KEY</label>
+                    <input
+                        type="password"
+                        id="geminiApiKeyInput"
+                        autocomplete="off"
+                        placeholder="Cole sua chave do Google AI Studio (AIza...)"
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-[#111215] border border-[#27282e] text-sm text-white font-mono focus:outline-none focus:border-[#fa6e2a]"
+                    >
+                    <p class="text-[11px] text-[#9ca3af] mt-1">Salva apenas no servidor (chmod 600). Deixe vazio e salve para usar o modo guiado.</p>
+                </div>
+
+                <div>
+                    <label for="geminiModelInput" class="block text-xs text-[#9ca3af] mb-1.5">Modelo Gemini</label>
+                    <select
+                        id="geminiModelInput"
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-[#111215] border border-[#27282e] text-sm text-white font-mono focus:outline-none focus:border-[#fa6e2a]"
+                    >
+                        <option value="gemini-helium">gemini-helium (Recomendado)</option>
+                        <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Mais econômico)</option>
+                        <option value="gemini-4-neon">gemini-4-neon (Mais avançado)</option>
+                    </select>
+                </div>
+
+                <p id="aiConfigFeedback" role="status" class="hidden text-xs font-mono"></p>
+
+                <div class="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-[#27282e]">
+                    <button type="button" id="testAiConfigBtn" class="px-3.5 py-2 rounded-xl text-xs font-mono bg-[#111215] hover:bg-[#191a1e] text-[#9ca3af] hover:text-white border border-[#27282e] transition-colors cursor-pointer disabled:opacity-60">Testar</button>
+                    <button type="submit" id="saveAiConfigBtn" class="px-5 py-2 rounded-xl text-sm font-semibold bg-[#fa6e2a] hover:bg-[#ea580c] text-[#141518] transition-colors cursor-pointer disabled:opacity-60">Salvar</button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+
+    <!-- Assistente Virtual Robozinho DevLv (Flutuante no canto inferior direito) -->
+    <aside aria-label="Assistente virtual DevLv" class="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-40 flex flex-col items-end gap-3">
+        <!-- Painel de Conversa -->
+        <section
+            id="botPanel"
+            aria-label="Conversa com o assistente DevLv"
+            class="hidden w-[min(calc(100vw-2rem),24.5rem)] max-h-[min(78dvh,35rem)] rounded-2xl bg-[#141519]/95 backdrop-blur-xl border border-[#27282e] shadow-2xl flex flex-col overflow-hidden"
+        >
+            <!-- Topo do Chat -->
+            <div class="px-4 py-3 bg-[#191a1e]/95 border-b border-[#27282e] flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-9 h-9 rounded-xl bg-[#111215] border border-[#fa6e2a]/40 flex items-center justify-center shrink-0">
+                        <svg class="w-6 h-6" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                            <line x1="24" y1="7" x2="24" y2="12" stroke="#fa6e2a" stroke-width="2.5" stroke-linecap="round"/>
+                            <circle cx="24" cy="5.5" r="2.5" fill="#fa6e2a"/>
+                            <rect x="8" y="12" width="32" height="27" rx="8" fill="#191a1e" stroke="#fa6e2a" stroke-width="2.4"/>
+                            <rect x="13" y="17" width="22" height="14" rx="4" fill="#111215"/>
+                            <rect class="bot-eye" x="17.5" y="21.5" width="3.8" height="4.8" rx="1.8" fill="#fa6e2a"/>
+                            <rect class="bot-eye" x="26.7" y="21.5" width="3.8" height="4.8" rx="1.8" fill="#fa6e2a"/>
+                            <rect x="20" y="34" width="8" height="2.2" rx="1.1" fill="#fa6e2a"/>
+                        </svg>
+                    </div>
+                    <div class="min-w-0">
+                        <p class="text-sm font-bold text-white leading-tight truncate">Assistente DevLv</p>
+                        <p class="text-[11px] font-mono text-[#9ca3af] flex items-center gap-1.5">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block" aria-hidden="true"></span>
+                            <span>Triagem rápida de projetos</span>
+                        </p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                    <button
+                        type="button"
+                        id="botResetBtn"
+                        title="Reiniciar conversa"
+                        aria-label="Reiniciar conversa"
+                        class="p-1.5 rounded-lg text-[#9ca3af] hover:text-white hover:bg-[#111215] transition-colors cursor-pointer"
+                    >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                    </button>
+                    <button
+                        type="button"
+                        id="botCloseBtn"
+                        aria-label="Fechar assistente"
+                        class="p-1.5 rounded-lg text-[#9ca3af] hover:text-white hover:bg-[#111215] transition-colors cursor-pointer"
+                    >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Lista de Mensagens -->
+            <div id="botMessages" aria-live="polite" class="flex-1 overflow-y-auto px-4 py-4 space-y-3"></div>
+
+            <!-- Sugestões Rápidas -->
+            <div id="botQuickReplies" class="hidden px-4 pb-2.5 flex flex-wrap gap-1.5"></div>
+
+            <!-- Campo de Envio -->
+            <form id="botForm" class="p-3 bg-[#191a1e]/90 border-t border-[#27282e] flex items-center gap-2">
+                <label for="botInput" class="visually-hidden">Mensagem para o assistente DevLv</label>
+                <input
+                    type="text"
+                    id="botInput"
+                    maxlength="800"
+                    autocomplete="off"
+                    placeholder="Conte o que você precisa..."
+                    class="flex-1 px-3.5 py-2.5 rounded-xl bg-[#111215] border border-[#27282e] text-xs sm:text-sm text-white placeholder-[#9ca3af]/65 focus:outline-none focus:border-[#fa6e2a]"
+                >
+                <button
+                    type="submit"
+                    id="botSendBtn"
+                    aria-label="Enviar mensagem"
+                    class="shrink-0 w-10 h-10 rounded-xl bg-[#fa6e2a] hover:bg-[#ea580c] text-[#141518] inline-flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 12h14m-6-6l6 6-6 6"/></svg>
+                </button>
+            </form>
+        </section>
+
+        <!-- Balão Discreto de Boas-vindas -->
+        <div id="botGreeting" class="hidden relative max-w-[17.5rem] rounded-2xl rounded-br-md p-3.5 pr-8 bg-[#191a1e]/95 backdrop-blur-md border border-[#fa6e2a]/45 shadow-2xl">
+            <button
+                type="button"
+                id="botGreetingCloseBtn"
+                aria-label="Dispensar mensagem de boas-vindas"
+                class="absolute top-2 right-2 p-1 rounded-md text-[#9ca3af] hover:text-white transition-colors cursor-pointer"
+            >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+            <button type="button" id="botGreetingOpenBtn" class="text-left cursor-pointer">
+                <p class="font-mono text-[10px] uppercase tracking-[0.16em] text-[#fa6e2a] mb-1">Assistente DevLv</p>
+                <p class="text-xs text-zinc-100 leading-relaxed">
+                    Olá! Quer tirar um sistema ou automação do papel? Posso montar sua demanda em 1 minuto.
+                </p>
+            </button>
+        </div>
+
+        <!-- Botão Flutuante do Robozinho DevLv -->
+        <button
+            type="button"
+            id="botLauncherBtn"
+            aria-expanded="false"
+            aria-controls="botPanel"
+            aria-label="Abrir assistente virtual DevLv"
+            class="bot-launcher relative w-14 h-14 sm:w-15 sm:h-15 rounded-2xl bg-[#191a1e] flex items-center justify-center cursor-pointer"
+        >
+            <svg class="w-10 h-10" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                <line x1="24" y1="6" x2="24" y2="12" stroke="#fa6e2a" stroke-width="2.6" stroke-linecap="round"/>
+                <circle cx="24" cy="4.8" r="2.6" fill="#fa6e2a"/>
+                <rect x="4" y="21" width="3.5" height="9" rx="1.75" fill="#fa6e2a"/>
+                <rect x="40.5" y="21" width="3.5" height="9" rx="1.75" fill="#fa6e2a"/>
+                <rect x="8" y="12" width="32" height="28" rx="9" fill="#191a1e" stroke="#fa6e2a" stroke-width="2.5"/>
+                <rect x="13" y="17.5" width="22" height="14" rx="4.5" fill="#111215"/>
+                <rect class="bot-eye" x="17.2" y="21.8" width="4" height="5.2" rx="2" fill="#fa6e2a"/>
+                <rect class="bot-eye" x="26.8" y="21.8" width="4" height="5.2" rx="2" fill="#fa6e2a"/>
+                <rect x="19.5" y="34.5" width="9" height="2.4" rx="1.2" fill="#fa6e2a"/>
+            </svg>
+            <span class="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-[#fa6e2a] border-2 border-[#111215]" aria-hidden="true"></span>
+        </button>
+    </aside>
+
     <!-- Container de Toasts acessível -->
-    <div id="toastContainer" role="status" aria-live="polite" aria-atomic="true" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+    <div id="toastContainer" role="status" aria-live="polite" aria-atomic="true" class="fixed bottom-5 left-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
     <script src="app.js" defer></script>
+    <script src="assistant-widget.js" defer></script>
 </body>
 </html>
