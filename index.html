@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="scroll-smooth dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DevLv — Software sob medida e produtos digitais | Leandro Valois</title>
+    <meta name="description" content="Sistemas web sob medida, MVPs, automação e gestão de produto digital. Atendimento direto com Leandro Valois, gerente de projetos e desenvolvedor em Belém/PA.">
+    <meta name="theme-color" content="#111215">
+
+    <!-- Open Graph / Social Preview -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="DevLv — Software sob medida e produtos digitais | Leandro Valois">
+    <meta property="og:description" content="Sistemas web sob medida, MVPs, automação e gestão de produto digital. Atendimento direto com Leandro Valois, gerente de projetos e desenvolvedor em Belém/PA.">
+    <meta property="og:image" content="assets/og-banner.jpg">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="DevLv — Software sob medida e produtos digitais | Leandro Valois">
+    <meta name="twitter:description" content="Sistemas web sob medida, MVPs, automação e gestão de produto digital. Atendimento direto com Leandro Valois, gerente de projetos e desenvolvedor em Belém/PA.">
+    <meta name="twitter:image" content="assets/og-banner.jpg">
+
+    <!-- Favicon & App Icon -->
+    <link rel="icon" type="image/png" href="assets/devlv-icon.png">
+    <link rel="apple-touch-icon" href="assets/devlv-icon.png">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        brand: {
+                            DEFAULT: '#fa6e2a',
+                            logo: '#f15618',
+                            hover: '#ea580c',
+                            glow: 'rgba(241, 86, 24, 0.35)',
+                        },
+                        surface: {
+                            deep: '#111215',
+                            bg: '#111215',
+                            card: '#191a1e',
+                            border: '#27282e',
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="font-sans antialiased selection:bg-[#fa6e2a]/30 selection:text-[#fa6e2a]">
+
+    <!-- Skip Link para acessibilidade por teclado -->
+    <a href="#conteudo-principal" class="skip-link visually-hidden">Pular para o conteúdo principal</a>
+
+    <!-- Plano Cartesiano Minimalista + 1 Único Ponto Laranja Lento -->
+    <canvas id="cartesianCanvas" aria-hidden="true"></canvas>
+
+    <!-- Navbar Minimalista -->
+    <header class="fixed top-0 left-0 right-0 z-40 bg-[#111215]/80 backdrop-blur-md border-b border-[#27282e]/80">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16 sm:h-20 gap-4">
+                <!-- Logo Oficial DevLv com cursor estilo terminal -->
+                <a href="#inicio" class="inline-flex items-center rounded-lg focus-visible:outline-none group shrink-0" aria-label="DevLv — Voltar ao início">
+                    <span class="relative inline-flex items-center logo-glow transition-transform duration-200 group-hover:scale-[1.03] select-none">
+                        <img
+                            src="assets/devlv-logo-base.png"
+                            alt="DevLv"
+                            width="640"
+                            height="204"
+                            decoding="async"
+                            fetchpriority="high"
+                            class="h-7 sm:h-8 w-auto object-contain"
+                        >
+                        <img
+                            src="assets/devlv-logo-cursor.png"
+                            alt=""
+                            aria-hidden="true"
+                            width="640"
+                            height="204"
+                            decoding="async"
+                            class="devlv-cursor absolute inset-0 h-full w-full object-contain pointer-events-none"
+                        >
+                    </span>
+                </a>
+
+                <!-- Links Desktop -->
+                <nav aria-label="Principal" class="hidden md:flex items-center gap-7 text-sm font-medium text-[#9ca3af]">
+                    <a href="#inicio" class="hover:text-white transition-colors">Início</a>
+                    <a href="#servicos" class="hover:text-white transition-colors">Serviços</a>
+                    <a href="#aplicacoes" class="hover:text-white transition-colors">Aplicações</a>
+                    <a href="#sobre" class="hover:text-white transition-colors">Sobre</a>
+                    <a href="#contato" class="hover:text-white transition-colors">Contato</a>
+                </nav>
+
+                <!-- CTA + Botão Menu Mobile -->
+                <div class="flex items-center gap-2.5 shrink-0">
+                    <a
+                        href="https://wa.me/5591987325580?text=Ol%C3%A1%20DevLv%2C%20vim%20pelo%20seu%20portf%C3%B3lio!"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="inline-flex items-center justify-center px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-[#fa6e2a] hover:bg-[#ea580c] text-[#141518] transition-colors"
+                    >
+                        Pedir orçamento
+                    </a>
+
+                    <button
+                        type="button"
+                        id="mobileMenuBtn"
+                        aria-expanded="false"
+                        aria-controls="mobileNav"
+                        aria-label="Abrir menu de navegação"
+                        class="md:hidden inline-flex items-center justify-center p-2 rounded-lg border border-[#27282e] bg-[#191a1e]/80 text-[#9ca3af] hover:text-white hover:border-[#fa6e2a]/50 transition-colors cursor-pointer"
+                    >
+                        <svg id="menuIconOpen" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                        <svg id="menuIconClose" class="hidden w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Menu Mobile -->
+        <nav id="mobileNav" aria-label="Navegação mobile" class="hidden md:hidden border-t border-[#27282e]/80 bg-[#111215]/95 backdrop-blur-md">
+            <div class="max-w-6xl mx-auto px-4 py-4 flex flex-col gap-1 text-sm font-medium text-[#9ca3af]">
+                <a href="#inicio" class="mobile-nav-link px-3 py-2.5 rounded-lg hover:bg-[#191a1e] hover:text-white transition-colors">Início</a>
+                <a href="#servicos" class="mobile-nav-link px-3 py-2.5 rounded-lg hover:bg-[#191a1e] hover:text-white transition-colors">Serviços</a>
+                <a href="#aplicacoes" class="mobile-nav-link px-3 py-2.5 rounded-lg hover:bg-[#191a1e] hover:text-white transition-colors">Aplicações</a>
+                <a href="#sobre" class="mobile-nav-link px-3 py-2.5 rounded-lg hover:bg-[#191a1e] hover:text-white transition-colors">Sobre</a>
+                <a href="#contato" class="mobile-nav-link px-3 py-2.5 rounded-lg hover:bg-[#191a1e] hover:text-white transition-colors">Contato</a>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main id="inicio" class="relative z-10 pt-28 sm:pt-36 scroll-mt-24">
+
+        <!-- 1. Hero -->
+        <section class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 sm:pb-24">
+            <div class="max-w-3xl">
+                <p class="font-mono text-xs uppercase tracking-[0.2em] text-[#fa6e2a] mb-5">ENGENHARIA DE SOFTWARE &amp; PRODUTOS DIGITAIS</p>
+
+                <h1 id="conteudo-principal" tabindex="-1" class="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-white leading-[1.12] mb-6 focus:outline-none">
+                    Software sob medida, <span class="text-[#fa6e2a]">do problema à entrega.</span>
+                </h1>
+
+                <p class="text-base sm:text-lg text-[#9ca3af] leading-relaxed mb-9 max-w-2xl">
+                    Sou Leandro Valois, gerente de projetos e desenvolvedor. Transformo processos manuais, planilhas e ideias de produto em sistemas web que a equipe realmente usa — com escopo claro, prazos combinados e acompanhamento próximo do início ao fim.
+                </p>
+
+                <div class="flex flex-wrap items-center gap-3.5">
+                    <a
+                        href="https://wa.me/5591987325580?text=Ol%C3%A1%20DevLv%2C%20vim%20pelo%20seu%20portf%C3%B3lio!"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold bg-[#fa6e2a] hover:bg-[#ea580c] text-[#141518] transition-colors"
+                    >
+                        <span>Pedir orçamento</span>
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                    </a>
+                    <a href="#aplicacoes" class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-medium bg-[#191a1e]/80 hover:bg-[#22242a] text-white border border-[#27282e] transition-colors">
+                        <span>Ver aplicações</span>
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"/></svg>
+                    </a>
+                </div>
+
+                <p class="mt-5 text-xs sm:text-sm text-[#9ca3af] font-mono">
+                    Atendimento direto com quem projeta e constrói. Sem intermediário.
+                </p>
+            </div>
+        </section>
+
+        <!-- 2. Serviços -->
+        <section id="servicos" class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 scroll-mt-24">
+            <div class="max-w-2xl mb-10">
+                <h2 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">O que eu construo para você</h2>
+                <p class="text-[#9ca3af] text-sm sm:text-base leading-relaxed mt-3">
+                    Cada projeto começa pelo problema, não pela tecnologia. Primeiro entendemos o processo e o resultado esperado; depois escolhemos o caminho mais curto e seguro para chegar lá.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <article class="minimal-card rounded-2xl p-6 sm:p-7">
+                    <h3 class="text-lg sm:text-xl font-bold text-white mb-2.5">Sistemas web sob medida</h3>
+                    <p class="text-sm text-[#9ca3af] leading-relaxed">
+                        Gestão, controle e automação de processos internos: cadastros, fluxos de aprovação, painéis, relatórios e alertas automáticos para a operação não depender de planilha nem de memória.
+                    </p>
+                </article>
+
+                <article class="minimal-card rounded-2xl p-6 sm:p-7">
+                    <h3 class="text-lg sm:text-xl font-bold text-white mb-2.5">MVPs e produtos SaaS</h3>
+                    <p class="text-sm text-[#9ca3af] leading-relaxed">
+                        Valide sua ideia com um produto mínimo bem construído: escopo enxuto, entrega rápida e base pronta para evoluir quando os primeiros clientes chegarem.
+                    </p>
+                </article>
+
+                <article class="minimal-card rounded-2xl p-6 sm:p-7">
+                    <h3 class="text-lg sm:text-xl font-bold text-white mb-2.5">Automação e integrações</h3>
+                    <p class="text-sm text-[#9ca3af] leading-relaxed">
+                        WhatsApp, e-mail e APIs trabalhando a seu favor: notificações, cobranças, atendimento automatizado e sistemas conversando entre si sem retrabalho.
+                    </p>
+                </article>
+
+                <article class="minimal-card rounded-2xl p-6 sm:p-7">
+                    <h3 class="text-lg sm:text-xl font-bold text-white mb-2.5">Gestão de produto digital</h3>
+                    <p class="text-sm text-[#9ca3af] leading-relaxed">
+                        Discovery, priorização, histórias de usuário e acompanhamento de entrega para o seu produto sair do papel com critério — e continuar evoluindo depois do lançamento.
+                    </p>
+                </article>
+            </div>
+        </section>
+
+        <!-- 3. Como funciona -->
+        <section id="como-funciona" class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 scroll-mt-24">
+            <div class="mb-10">
+                <h2 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">Como funciona</h2>
+            </div>
+
+            <ol class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                <li class="minimal-card rounded-2xl p-6">
+                    <span class="block font-mono text-xs uppercase tracking-[0.18em] text-[#fa6e2a] mb-3">Passo 1</span>
+                    <p class="text-sm text-[#9ca3af] leading-relaxed">
+                        <strong class="text-white font-semibold">Conversa inicial:</strong> você conta o problema; eu faço as perguntas certas.
+                    </p>
+                </li>
+
+                <li class="minimal-card rounded-2xl p-6">
+                    <span class="block font-mono text-xs uppercase tracking-[0.18em] text-[#fa6e2a] mb-3">Passo 2</span>
+                    <p class="text-sm text-[#9ca3af] leading-relaxed">
+                        <strong class="text-white font-semibold">Proposta clara:</strong> escopo, prazo e investimento por escrito, sem surpresa.
+                    </p>
+                </li>
+
+                <li class="minimal-card rounded-2xl p-6">
+                    <span class="block font-mono text-xs uppercase tracking-[0.18em] text-[#fa6e2a] mb-3">Passo 3</span>
+                    <p class="text-sm text-[#9ca3af] leading-relaxed">
+                        <strong class="text-white font-semibold">Construção acompanhada:</strong> entregas parciais para você ver e opinar.
+                    </p>
+                </li>
+
+                <li class="minimal-card rounded-2xl p-6">
+                    <span class="block font-mono text-xs uppercase tracking-[0.18em] text-[#fa6e2a] mb-3">Passo 4</span>
+                    <p class="text-sm text-[#9ca3af] leading-relaxed">
+                        <strong class="text-white font-semibold">Entrega e evolução:</strong> sistema no ar, treinamento da equipe e suporte.
+                    </p>
+                </li>
+            </ol>
+        </section>
+
+        <!-- 4. Aplicações -->
+        <section id="aplicacoes" class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 scroll-mt-24">
+            <!-- Cabeçalho da Seção -->
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+                <div class="max-w-2xl">
+                    <h2 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">Produtos próprios, em uso real</h2>
+                    <p class="text-[#9ca3af] text-sm sm:text-base leading-relaxed mt-3">
+                        Além dos projetos para clientes, mantenho aplicações próprias. Elas mostram, na prática, como eu construo: simples de usar, rápidas e feitas para resolver problema de verdade.
+                    </p>
+                </div>
+                <button
+                    type="button"
+                    id="addProjectBtn"
+                    class="hidden self-start sm:self-auto shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-mono bg-[#191a1e]/90 hover:bg-[#fa6e2a] text-[#fa6e2a] hover:text-[#141518] border border-[#27282e] hover:border-[#fa6e2a] transition-all cursor-pointer"
+                >
+                    <span aria-hidden="true">+</span>
+                    <span>Adicionar Link</span>
+                </button>
+            </div>
+
+            <!-- Banner do Modo Edição (visível apenas após autenticação administrativa) -->
+            <div id="editModeBanner" class="hidden mb-8 p-4 rounded-xl bg-[#fa6e2a]/10 border border-[#fa6e2a]/30 backdrop-blur-md flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <p class="text-sm text-orange-100">
+                    <strong class="text-white">Modo Edição autenticado:</strong> todas as alterações são salvas no servidor e replicadas para todos os visitantes.
+                </p>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <button type="button" id="changePasswordBtn" class="px-3 py-1.5 rounded-lg text-xs font-mono bg-[#111215] hover:bg-[#191a1e] text-[#9ca3af] hover:text-white border border-[#27282e] transition-colors cursor-pointer">Alterar Senha</button>
+                    <button type="button" id="resetProjectsBtn" class="px-3 py-1.5 rounded-lg text-xs font-mono bg-[#111215] hover:bg-[#191a1e] text-[#9ca3af] hover:text-white border border-[#27282e] transition-colors cursor-pointer">Restaurar</button>
+                    <button type="button" id="logoutBtn" class="px-3 py-1.5 rounded-lg text-xs font-mono font-bold bg-[#fa6e2a] hover:bg-[#ea580c] text-[#141518] transition-colors cursor-pointer">Sair</button>
+                </div>
+            </div>
+
+            <!-- Filtros e Busca Discretos -->
+            <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 mb-10">
+                <div id="categoryFilters" role="group" aria-label="Filtrar aplicações por categoria" class="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0 no-scrollbar">
+                    <!-- Renderizado via JS -->
+                </div>
+
+                <div class="relative w-full md:w-72 shrink-0">
+                    <label for="searchInput" class="visually-hidden">Buscar aplicações</label>
+                    <svg class="w-4 h-4 text-[#9ca3af] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    <input
+                        type="search"
+                        id="searchInput"
+                        placeholder="Buscar..."
+                        autocomplete="off"
+                        class="w-full pl-10 pr-4 py-2 rounded-xl bg-[#191a1e]/80 backdrop-blur-md border border-[#27282e] text-sm text-white placeholder-[#9ca3af]/60 focus:outline-none focus:border-[#fa6e2a]/60 transition-colors"
+                    >
+                </div>
+            </div>
+
+            <!-- Grid Limpo de Cards -->
+            <div id="projectsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Renderizado via JS -->
+            </div>
+
+            <!-- Estado Vazio -->
+            <div id="emptyState" class="hidden minimal-card rounded-2xl p-12 text-center mt-4">
+                <h3 class="text-base font-semibold text-white">Nenhuma aplicação encontrada</h3>
+                <p class="text-sm text-[#9ca3af] mt-1">Tente outro termo de busca ou categoria.</p>
+            </div>
+        </section>
+
+        <!-- 5. Sobre -->
+        <section id="sobre" class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 scroll-mt-24">
+            <div class="minimal-card rounded-3xl p-8 sm:p-12">
+                <div class="max-w-3xl">
+                    <h2 class="text-2xl sm:text-3xl font-bold text-white tracking-tight mb-5">Quem está por trás da DevLv</h2>
+                    <div class="space-y-4 text-sm sm:text-base text-[#9ca3af] leading-relaxed">
+                        <p>
+                            A DevLv é o estúdio de software de Leandro Valois, graduado em Análise e Desenvolvimento de Sistemas, com formação em Gestão de Produtos Digitais. Como gerente de projetos, atuo na entrega de sistemas corporativos complexos — e trago esse mesmo rigor para projetos menores: planejamento, transparência e compromisso com o prazo.
+                        </p>
+                        <p>
+                            Aqui você fala direto com quem entende o problema, projeta a solução e acompanha a entrega. Sem telefone sem fio, sem orçamento que muda no meio do caminho.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 6. Contato -->
+        <section id="contato" class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24 scroll-mt-24">
+            <div class="minimal-card rounded-3xl p-8 sm:p-12 flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
+                <div class="max-w-xl">
+                    <p class="font-mono text-xs uppercase tracking-[0.18em] text-[#fa6e2a] mb-2">CONTATO</p>
+                    <h2 class="text-2xl sm:text-3xl font-bold text-white tracking-tight mb-3">Tem um processo travando sua equipe?</h2>
+                    <p class="text-[#9ca3af] text-sm sm:text-base leading-relaxed">
+                        Me conta o problema em duas ou três linhas. Eu respondo com o caminho mais curto para resolver — mesmo que a resposta seja que você não precisa de sistema novo.
+                    </p>
+                </div>
+                <div class="flex flex-wrap gap-3 shrink-0">
+                    <a
+                        href="https://wa.me/5591987325580?text=Ol%C3%A1%20DevLv%2C%20vim%20pelo%20seu%20portf%C3%B3lio!"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#fa6e2a] hover:bg-[#ea580c] text-[#141518] font-semibold text-sm transition-colors"
+                    >
+                        <span>Chamar no WhatsApp</span>
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                    </a>
+                    <a
+                        href="mailto:lleandrovalois@gmail.com"
+                        class="inline-flex items-center px-5 py-3 rounded-xl bg-[#111215] hover:bg-[#191a1e] text-white border border-[#27282e] font-medium text-sm transition-colors"
+                    >
+                        Enviar e-mail
+                    </a>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="relative z-10 border-t border-[#27282e]/70 bg-[#111215]/85 backdrop-blur-md py-8 mt-4">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="flex flex-col sm:flex-row items-center gap-3 sm:gap-3.5 text-center sm:text-left">
+                <span class="relative inline-flex items-center opacity-95 logo-glow-sm select-none">
+                    <img
+                        src="assets/devlv-logo-base.png"
+                        alt="DevLv"
+                        width="640"
+                        height="204"
+                        loading="lazy"
+                        decoding="async"
+                        class="h-5 sm:h-6 w-auto object-contain"
+                    >
+                    <img
+                        src="assets/devlv-logo-cursor.png"
+                        alt=""
+                        aria-hidden="true"
+                        width="640"
+                        height="204"
+                        loading="lazy"
+                        decoding="async"
+                        class="devlv-cursor absolute inset-0 h-full w-full object-contain pointer-events-none"
+                    >
+                </span>
+                <span class="text-xs text-[#9ca3af]">© 2026 DevLv — Leandro Valois · Belém/PA</span>
+            </div>
+
+            <nav aria-label="Links sociais" class="flex items-center gap-6 text-xs text-[#9ca3af]">
+                <a href="https://github.com/" target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors">GitHub</a>
+                <a href="https://linkedin.com/" target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors">LinkedIn</a>
+            </nav>
+        </div>
+    </footer>
+
+    <!-- Modal Nativo: Adicionar / Editar Aplicação (uso administrativo) -->
+    <dialog id="projectModal" closedby="any" aria-labelledby="modalTitle" class="project-dialog">
+        <div class="minimal-card rounded-2xl w-full p-6 shadow-2xl">
+            <button
+                type="button"
+                id="closeModalBtn"
+                class="absolute top-4 right-4 text-[#9ca3af] hover:text-white p-1.5 rounded-lg hover:bg-[#111215] transition-colors cursor-pointer"
+                aria-label="Fechar janela"
+            >
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+
+            <h1 id="modalTitle" class="text-lg font-bold text-white mb-5">Nova Aplicação</h1>
+
+            <form id="projectForm" class="space-y-4">
+                <input type="hidden" id="projectId">
+
+                <div>
+                    <label for="projTitle" class="block text-xs text-[#9ca3af] mb-1.5">Nome *</label>
+                    <input
+                        type="text"
+                        id="projTitle"
+                        required
+                        autofocus
+                        placeholder="Ex: Klynner PRO"
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-[#111215] border border-[#27282e] text-sm text-white focus:outline-none focus:border-[#fa6e2a]"
+                    >
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="projCategory" class="block text-xs text-[#9ca3af] mb-1.5">Categoria *</label>
+                        <select
+                            id="projCategory"
+                            required
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-[#111215] border border-[#27282e] text-sm text-white focus:outline-none focus:border-[#fa6e2a]"
+                        >
+                            <option value="SaaS">SaaS</option>
+                            <option value="Web App">Web App</option>
+                            <option value="E-commerce">E-commerce</option>
+                            <option value="Ferramentas">Ferramentas</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="projStatus" class="block text-xs text-[#9ca3af] mb-1.5">Status</label>
+                        <select
+                            id="projStatus"
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-[#111215] border border-[#27282e] text-sm text-white focus:outline-none focus:border-[#fa6e2a]"
+                        >
+                            <option value="ONLINE">Online</option>
+                            <option value="BETA">Beta</option>
+                            <option value="DEV">Em dev</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label for="projUrl" class="block text-xs text-[#9ca3af] mb-1.5">URL *</label>
+                    <input
+                        type="url"
+                        id="projUrl"
+                        required
+                        placeholder="https://exemplo.com.br"
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-[#111215] border border-[#27282e] text-sm text-white focus:outline-none focus:border-[#fa6e2a] font-mono"
+                    >
+                </div>
+
+                <div>
+                    <label for="projDesc" class="block text-xs text-[#9ca3af] mb-1.5">Descrição *</label>
+                    <textarea
+                        id="projDesc"
+                        rows="3"
+                        required
+                        placeholder="Resumo objetivo do que a aplicação faz..."
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-[#111215] border border-[#27282e] text-sm text-white focus:outline-none focus:border-[#fa6e2a] resize-none"
+                    ></textarea>
+                </div>
+
+                <div class="flex items-center justify-end gap-3 pt-3 border-t border-[#27282e]">
+                    <button type="button" id="cancelModalBtn" class="px-4 py-2 rounded-xl text-sm text-[#9ca3af] hover:text-white transition-colors cursor-pointer">Cancelar</button>
+                    <button type="submit" id="saveProjectBtn" class="px-5 py-2 rounded-xl text-sm font-semibold bg-[#fa6e2a] hover:bg-[#ea580c] text-[#141518] transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait">Salvar</button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+
+    <!-- Modal Nativo: Login do Modo Edição (acessível via ?admin=1, #admin ou Ctrl+Shift+E) -->
+    <dialog id="loginModal" closedby="any" aria-labelledby="loginModalTitle" class="project-dialog project-dialog--sm">
+        <div class="minimal-card rounded-2xl w-full p-6 shadow-2xl">
+            <button
+                type="button"
+                id="closeLoginBtn"
+                class="absolute top-4 right-4 text-[#9ca3af] hover:text-white p-1.5 rounded-lg hover:bg-[#111215] transition-colors cursor-pointer"
+                aria-label="Fechar janela de autenticação"
+            >
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+
+            <p class="font-mono text-[11px] uppercase tracking-[0.18em] text-[#fa6e2a] mb-1">Acesso Restrito</p>
+            <h1 id="loginModalTitle" class="text-lg font-bold text-white mb-2">Desbloquear Modo Edição</h1>
+            <p class="text-xs text-[#9ca3af] mb-5">Digite a senha administrativa para publicar alterações replicadas no servidor.</p>
+
+            <form id="loginForm" class="space-y-4">
+                <div>
+                    <label for="adminPassword" class="block text-xs text-[#9ca3af] mb-1.5">Senha *</label>
+                    <input
+                        type="password"
+                        id="adminPassword"
+                        required
+                        autofocus
+                        autocomplete="current-password"
+                        placeholder="••••••••"
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-[#111215] border border-[#27282e] text-sm text-white focus:outline-none focus:border-[#fa6e2a]"
+                    >
+                </div>
+
+                <p id="loginError" role="alert" class="hidden text-xs text-rose-400 font-mono"></p>
+
+                <div class="flex items-center justify-end gap-3 pt-3 border-t border-[#27282e]">
+                    <button type="button" id="cancelLoginBtn" class="px-4 py-2 rounded-xl text-sm text-[#9ca3af] hover:text-white transition-colors cursor-pointer">Cancelar</button>
+                    <button type="submit" id="loginSubmitBtn" class="px-5 py-2 rounded-xl text-sm font-semibold bg-[#fa6e2a] hover:bg-[#ea580c] text-[#141518] transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait">Entrar</button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+
+    <!-- Modal Nativo: Alterar Senha Administrativa -->
+    <dialog id="passwordModal" closedby="any" aria-labelledby="passwordModalTitle" class="project-dialog project-dialog--sm">
+        <div class="minimal-card rounded-2xl w-full p-6 shadow-2xl">
+            <button
+                type="button"
+                id="closePasswordBtn"
+                class="absolute top-4 right-4 text-[#9ca3af] hover:text-white p-1.5 rounded-lg hover:bg-[#111215] transition-colors cursor-pointer"
+                aria-label="Fechar janela de alteração de senha"
+            >
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+
+            <h1 id="passwordModalTitle" class="text-lg font-bold text-white mb-2">Alterar Senha</h1>
+            <p class="text-xs text-[#9ca3af] mb-5">A nova senha invalida sessões antigas em outros dispositivos.</p>
+
+            <form id="passwordForm" class="space-y-4">
+                <div>
+                    <label for="currentPassword" class="block text-xs text-[#9ca3af] mb-1.5">Senha atual *</label>
+                    <input
+                        type="password"
+                        id="currentPassword"
+                        required
+                        autofocus
+                        autocomplete="current-password"
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-[#111215] border border-[#27282e] text-sm text-white focus:outline-none focus:border-[#fa6e2a]"
+                    >
+                </div>
+
+                <div>
+                    <label for="newPassword" class="block text-xs text-[#9ca3af] mb-1.5">Nova senha (mín. 6 caracteres) *</label>
+                    <input
+                        type="password"
+                        id="newPassword"
+                        required
+                        minlength="6"
+                        autocomplete="new-password"
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-[#111215] border border-[#27282e] text-sm text-white focus:outline-none focus:border-[#fa6e2a]"
+                    >
+                </div>
+
+                <div>
+                    <label for="confirmPassword" class="block text-xs text-[#9ca3af] mb-1.5">Confirmar nova senha *</label>
+                    <input
+                        type="password"
+                        id="confirmPassword"
+                        required
+                        minlength="6"
+                        autocomplete="new-password"
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-[#111215] border border-[#27282e] text-sm text-white focus:outline-none focus:border-[#fa6e2a]"
+                    >
+                </div>
+
+                <p id="passwordError" role="alert" class="hidden text-xs text-rose-400 font-mono"></p>
+
+                <div class="flex items-center justify-end gap-3 pt-3 border-t border-[#27282e]">
+                    <button type="button" id="cancelPasswordBtn" class="px-4 py-2 rounded-xl text-sm text-[#9ca3af] hover:text-white transition-colors cursor-pointer">Cancelar</button>
+                    <button type="submit" id="passwordSubmitBtn" class="px-5 py-2 rounded-xl text-sm font-semibold bg-[#fa6e2a] hover:bg-[#ea580c] text-[#141518] transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait">Atualizar Senha</button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+
+    <!-- Container de Toasts acessível -->
+    <div id="toastContainer" role="status" aria-live="polite" aria-atomic="true" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <script src="app.js" defer></script>
+</body>
+</html>
