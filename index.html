@@ -140,6 +140,24 @@
                 <a href="#contato" class="mobile-nav-link px-3 py-2.5 rounded-lg hover:bg-[#191a1e] hover:text-white transition-colors">Contato</a>
             </div>
         </nav>
+
+        <!-- Barra do Modo Edição fixa no topo (visível apenas após autenticação administrativa) -->
+        <div id="editModeBanner" class="hidden border-t border-[#fa6e2a]/35 bg-[#1b1411]/95 backdrop-blur-md">
+            <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+                <p class="text-xs sm:text-sm text-orange-100 leading-snug">
+                    <strong class="text-white">Modo Edição autenticado:</strong> todas as alterações são salvas no servidor e replicadas para todos os visitantes.
+                </p>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <button type="button" id="openLeadsBtn" class="px-3 py-1.5 rounded-lg text-xs font-mono bg-[#111215] hover:bg-[#191a1e] text-white border border-[#fa6e2a]/40 hover:border-[#fa6e2a] transition-colors cursor-pointer">
+                        Demandas <span id="leadsNewCount" class="ml-1 px-1.5 py-0.5 rounded bg-[#fa6e2a] text-[#141518] font-bold text-[10px]">0</span>
+                    </button>
+                    <button type="button" id="openAiConfigBtn" class="px-3 py-1.5 rounded-lg text-xs font-mono bg-[#111215] hover:bg-[#191a1e] text-[#9ca3af] hover:text-white border border-[#27282e] transition-colors cursor-pointer">IA Gemini</button>
+                    <button type="button" id="changePasswordBtn" class="px-3 py-1.5 rounded-lg text-xs font-mono bg-[#111215] hover:bg-[#191a1e] text-[#9ca3af] hover:text-white border border-[#27282e] transition-colors cursor-pointer">Alterar Senha</button>
+                    <button type="button" id="resetProjectsBtn" class="px-3 py-1.5 rounded-lg text-xs font-mono bg-[#111215] hover:bg-[#191a1e] text-[#9ca3af] hover:text-white border border-[#27282e] transition-colors cursor-pointer">Restaurar</button>
+                    <button type="button" id="logoutBtn" class="px-3 py-1.5 rounded-lg text-xs font-mono font-bold bg-[#fa6e2a] hover:bg-[#ea580c] text-[#141518] transition-colors cursor-pointer">Sair</button>
+                </div>
+            </div>
+        </div>
     </header>
 
     <!-- Conteúdo Principal -->
@@ -275,22 +293,6 @@
                     <span aria-hidden="true">+</span>
                     <span>Adicionar Link</span>
                 </button>
-            </div>
-
-            <!-- Banner do Modo Edição (visível apenas após autenticação administrativa) -->
-            <div id="editModeBanner" class="hidden mb-8 p-4 rounded-xl bg-[#fa6e2a]/10 border border-[#fa6e2a]/30 backdrop-blur-md flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                <p class="text-sm text-orange-100">
-                    <strong class="text-white">Modo Edição autenticado:</strong> todas as alterações são salvas no servidor e replicadas para todos os visitantes.
-                </p>
-                <div class="flex flex-wrap items-center gap-2 shrink-0">
-                    <button type="button" id="openLeadsBtn" class="px-3 py-1.5 rounded-lg text-xs font-mono bg-[#111215] hover:bg-[#191a1e] text-white border border-[#fa6e2a]/40 hover:border-[#fa6e2a] transition-colors cursor-pointer">
-                        Demandas <span id="leadsNewCount" class="ml-1 px-1.5 py-0.5 rounded bg-[#fa6e2a] text-[#141518] font-bold text-[10px]">0</span>
-                    </button>
-                    <button type="button" id="openAiConfigBtn" class="px-3 py-1.5 rounded-lg text-xs font-mono bg-[#111215] hover:bg-[#191a1e] text-[#9ca3af] hover:text-white border border-[#27282e] transition-colors cursor-pointer">IA Gemini</button>
-                    <button type="button" id="changePasswordBtn" class="px-3 py-1.5 rounded-lg text-xs font-mono bg-[#111215] hover:bg-[#191a1e] text-[#9ca3af] hover:text-white border border-[#27282e] transition-colors cursor-pointer">Alterar Senha</button>
-                    <button type="button" id="resetProjectsBtn" class="px-3 py-1.5 rounded-lg text-xs font-mono bg-[#111215] hover:bg-[#191a1e] text-[#9ca3af] hover:text-white border border-[#27282e] transition-colors cursor-pointer">Restaurar</button>
-                    <button type="button" id="logoutBtn" class="px-3 py-1.5 rounded-lg text-xs font-mono font-bold bg-[#fa6e2a] hover:bg-[#ea580c] text-[#141518] transition-colors cursor-pointer">Sair</button>
-                </div>
             </div>
 
             <!-- Filtros e Busca Discretos -->
